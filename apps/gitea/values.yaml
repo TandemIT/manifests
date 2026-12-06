@@ -13,9 +13,10 @@ deployment:
 image:
   registry: ""
   repository: gitea/gitea
-  # Chart 12.7.0 ships 1.27.0; pinned separately (no chart release ships 28
-  # yet). Chart 12.7.0's init scripts and CLI flags work with 28.0.0.
-  tag: "28.0.0"
+  # Chart 12.7.0 ships 1.27.0; pinned separately (no stable chart release ships
+  # 28 yet, 13.0.0 is still rc). Chart 12.7.0's init scripts and CLI flags work
+  # with 28.0.0 through 28.4.0 (28.1-28.4 are bugfix/security releases only).
+  tag: "28.4.0"
   pullPolicy: IfNotPresent
   rootless: true
 
@@ -46,8 +47,8 @@ resources:
     cpu: 250m
     memory: 512Mi
   limits:
-    cpu: "1"
-    memory: 1Gi
+    cpu: "2"
+    memory: 2Gi
 
 persistence:
   enabled: true
@@ -120,8 +121,8 @@ postgresql-ha:
         cpu: 250m
         memory: 512Mi
       limits:
-        cpu: "1"
-        memory: 1Gi
+        cpu: "2"
+        memory: 2Gi
     startupProbe:
       enabled: true
       initialDelaySeconds: 30
@@ -155,8 +156,8 @@ postgresql-ha:
         cpu: 250m
         memory: 512Mi
       limits:
-        cpu: "1"
-        memory: 1Gi
+        cpu: "2"
+        memory: 2Gi
     livenessProbe:
       initialDelaySeconds: 60
       periodSeconds: 20
