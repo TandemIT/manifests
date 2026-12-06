@@ -109,9 +109,35 @@ postgresql-ha:
       appArmorProfile:
         type: Unconfined
     replicaCount: 2
-    repmgrConnectTimeout: 5
-    repmgrReconnectAttempts: 2
-    repmgrReconnectInterval: 3
+    # Node disks are slow (~50-80 ms per fsync), so a healthy postgres stalls
+    # for tens of seconds under I/O. The chart defaults (5 s probe timeout,
+    # 5 s repmgr connect timeout, ~384Mi / 375m) killed it in a restart loop.
+    repmgrConnectTimeout: 15
+    repmgrReconnectAttempts: 6
+    repmgrReconnectInterval: 5
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        cpu: "1"
+        memory: 1Gi
+    startupProbe:
+      enabled: true
+      initialDelaySeconds: 30
+      periodSeconds: 10
+      timeoutSeconds: 30
+      failureThreshold: 30
+    livenessProbe:
+      initialDelaySeconds: 30
+      periodSeconds: 20
+      timeoutSeconds: 30
+      failureThreshold: 10
+    readinessProbe:
+      initialDelaySeconds: 15
+      periodSeconds: 10
+      timeoutSeconds: 30
+      failureThreshold: 10
     persistence:
       enabled: true
       size: 10Gi
@@ -124,6 +150,23 @@ postgresql-ha:
     replicaCount: 2
     numInitChildren: 8
     maxPool: 2
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        cpu: "1"
+        memory: 1Gi
+    livenessProbe:
+      initialDelaySeconds: 60
+      periodSeconds: 20
+      timeoutSeconds: 20
+      failureThreshold: 10
+    readinessProbe:
+      initialDelaySeconds: 20
+      periodSeconds: 10
+      timeoutSeconds: 20
+      failureThreshold: 10
     persistence:
       enabled: false
 
