@@ -39,13 +39,12 @@ Nothing below is auditable without these.
 
 ## Phase 1: Close the largest risks
 
+Backups and restores are handled on the Proxmox/SAN layer and are outside this roadmap (control 8.13).
+
 | Action | Current state | Control | Done when |
 |---|---|---|---|
 | Protect `master`: pull request, one review, required checks, no force-push | Unprotected. Argo CD deploys `master` with prune and self-heal, so a push changes the cluster | 8.4, 8.32 | Direct and forced pushes are rejected |
 | Keep secret scanning and push protection on | Enabled 2026-12-24; gitleaks history scan found only false positives | 8.4, 8.12 | No open alerts |
-| Copy backups outside the cluster | Backups go to Garage in the same cluster | 8.13 | A copy survives loss of the cluster |
-| Back up `gitea-app-secrets` and the state passphrase | Single copy of the Gitea key; no job captures it | 8.13, 8.24 | Stored in an agreed vault with two people having access |
-| Restore test of PostgreSQL, Gitea data and object storage | Never tested | 8.13, 5.30 | Restore runbook written and executed, result recorded |
 | Verify TLS to Proxmox | `pm_tls_insecure = true` | 8.20, 8.24 | Trusted certificate, flag removed |
 | Verify SSH host keys | `StrictHostKeyChecking=no` in `deploy.sh` and the inventory | 8.20 | Host keys recorded and checked |
 | Lower Proxmox provider logging | Debug level written to a log file | 8.12, 8.15 | Debug only when troubleshooting |
@@ -56,10 +55,10 @@ Nothing below is auditable without these.
 |---|---|---|---|
 | CI on every pull request: `tofu fmt`/`validate`, `ansible-lint`, `shellcheck`, `yamllint`, `kubeconform`, `gitleaks`, Trivy config scan | `.github/workflows/ci.yml` added; not yet required | 8.25, 8.28, 8.29 | Required for merge |
 | Automated dependency updates (Renovate) | Versions bumped by hand | 8.8 | Update pull requests appear |
-| Upgrade K3s | v1.32 is past upstream end of life (February 2026) | 8.8 | On a supported minor |
+| Upgrade K3s | v1.32.13 runs (patched automatically); the v1.32 minor is past end of life (February 2026) | 8.8 | On a supported minor |
 | Replace `bitnamilegacy/*` images | Frozen, no security updates | 8.8 | No legacy images left |
 | Pin images by digest | Mostly tags | 8.9 | All images pinned |
-| Restore or remove the deploy workflow | `.gitea/workflows/deploy.yml` is fully commented out | 8.32 | One documented way to deploy |
+| Run the deploy workflow from Gitea | Restored, manual and plan-only by default ([docs/gitea-cicd.md](docs/gitea-cicd.md)) | 8.32 | One documented way to deploy |
 
 ## Phase 3: Operations
 

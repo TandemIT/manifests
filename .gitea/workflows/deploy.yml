@@ -1,101 +1,85 @@
-# # Runs deploy.sh (OpenTofu -> Ansible -> Argo CD) from the Cloud-Infra mirror
-# # of this repo on every push to master: a pull-mirror sync fires the same
-# # push event. Runs on the infra runner (apps/gitea-runner-infra/, label
-# # "infra"), whose egress is controlled at the site firewall. The toolchain is
-# # the job image (images/deploy/), so this file installs nothing.
-# #
-# # Setup in the Cloud-Infra repo (Settings -> Actions):
-# #   Secrets:   VM_PASSWORD       TF_VAR_vm_password
-# #              STATE_PASSPHRASE  TF_VAR_state_passphrase (terraform/main.tf)
-# #              STATE_TOKEN       token with write:package: the state backend,
-# #                                and the job image (deploy-image.yml)
-# #              PROXMOX_API_TOKEN_ID      TF_VAR_proxmox_api_token_id
-# #              PROXMOX_API_TOKEN_SECRET  TF_VAR_proxmox_api_token_secret
-# #              GITEA_OIDC_PROVIDERS      TF_VAR_gitea_oidc_providers (HCL map, {} = none)
-# #              GITEA_LDAP_PROVIDERS      TF_VAR_gitea_ldap_providers (HCL map, {} = none)
-# #              SSH_PRIVATE_KEY   key for ubuntu@ on every node (ssh_public_key)
-# #   Variables: STATE_USER        owner of STATE_TOKEN
-# # All other settings come from the committed terraform/cluster.auto.tfvars.
-# # The provider maps must be complete: scripts/06 deletes the Secrets of any
-# # OIDC/LDAP provider missing from them.
-# #
-# # deploy.sh refuses plans that destroy or replace a VM (ALLOW_VM_DESTROY);
-# # those stay a manual, one-node-at-a-time job (CLAUDE.md). Every run writes a
-# # new state version: ansible/inventory.yml is gitignored, so each fresh
-# # checkout recreates local_file.ansible_inventory.
-# name: deploy
+# Runs deploy.sh (OpenTofu -> Ansible -> Argo CD) from the Cloud-Infra mirror
+# of this repo, on the infra runner (apps/gitea-runner-infra/, label "infra").
+# Manual only, and a plan only unless "plan_only" is unticked. Setup, secrets
+# and how to enable deploy-on-push: docs/gitea-cicd.md.
+#
+# deploy.sh refuses plans that destroy or replace a VM (ALLOW_VM_DESTROY);
+# those stay a manual, one-node-at-a-time job.
+name: deploy
 
-# on:
-#   push:
-#     branches: [master]
-#     paths-ignore:
-#       - "**.md"
-#   workflow_dispatch:
+on:
+  workflow_dispatch:
+    inputs:
+      plan_only:
+        description: Stop after the OpenTofu plan; change nothing
+        type: boolean
+        default: true
 
-# # Never two deploys at once (the state lock would stop the second anyway).
-# concurrency:
-#   group: deploy
-#   cancel-in-progress: false
+# Never two deploys at once (the state lock would stop the second anyway).
+concurrency:
+  group: deploy
+  cancel-in-progress: false
 
-# jobs:
-#   deploy:
-#     runs-on: infra
-#     timeout-minutes: 90
-#     # Pinned by digest: this job holds the Proxmox token, the state
-#     # passphrase and (via Ansible) cluster-admin. deploy-image.yml prints the
-#     # digest after a rebuild.
-#     container:
-#       image: git.open-ict.hu/cloud-infra/deploy@sha256:REPLACE_WITH_DIGEST_FROM_DEPLOY_IMAGE_YML
-#       credentials:
-#         username: ${{ vars.STATE_USER }}
-#         password: ${{ secrets.STATE_TOKEN }}
-#     env:
-#       CI: "true"
-#       # In-cluster Gitea for git and the state backend: the public address
-#       # would route this pod's traffic through Anubis and the rate limit
-#       # (apps/anubis/ingressroute.yaml bypasses node IPs, not pod IPs).
-#       GITEA_INTERNAL: http://gitea-http.gitea.svc.cluster.local:3000
-#     steps:
-#       # Not actions/checkout: it needs Node in this image and fetches
-#       # third-party code from github.com to run next to the secrets. The job
-#       # token is accepted as a basic-auth password.
-#       - name: Checkout
-#         env:
-#           TOKEN: ${{ gitea.token }}
-#           REPO: ${{ gitea.repository }}
-#           REF: ${{ gitea.ref }}
-#           SHA: ${{ gitea.sha }}
-#         run: |
-#           auth="Authorization: Basic $(printf 'actions:%s' "${TOKEN}" | base64 -w0)"
-#           git init -q .
-#           git -c http.extraHeader="${auth}" fetch -q --depth 50 "${GITEA_INTERNAL}/${REPO}.git" "${REF}"
-#           git checkout -q "${SHA}"
-#           git log -1 --format='%h %s'
+jobs:
+  deploy:
+    runs-on: infra
+    timeout-minutes: 90
+    # Pinned by digest: this job holds the Proxmox token, the state
+    # passphrase and (via Ansible) cluster-admin. deploy-image.yml prints the
+    # digest after a rebuild.
+    container:
+      image: git.open-ict.hu/cloud-infra/deploy@sha256:REPLACE_WITH_DIGEST_FROM_DEPLOY_IMAGE_YML
+      credentials:
+        username: ${{ vars.STATE_USER }}
+        password: ${{ secrets.STATE_TOKEN }}
+    env:
+      CI: "true"
+      PLAN_ONLY: ${{ inputs.plan_only }}
+      # In-cluster Gitea for git and the state backend: the public address
+      # would route this pod's traffic through Anubis and the rate limit
+      # (apps/anubis/ingressroute.yaml bypasses node IPs, not pod IPs).
+      GITEA_INTERNAL: http://gitea-http.gitea.svc.cluster.local:3000
+    steps:
+      # Not actions/checkout: it needs Node in this image and fetches
+      # third-party code from github.com to run next to the secrets. The job
+      # token is accepted as a basic-auth password.
+      - name: Checkout
+        env:
+          TOKEN: ${{ gitea.token }}
+          REPO: ${{ gitea.repository }}
+          REF: ${{ gitea.ref }}
+          SHA: ${{ gitea.sha }}
+        run: |
+          auth="Authorization: Basic $(printf 'actions:%s' "${TOKEN}" | base64 -w0)"
+          git init -q .
+          git -c http.extraHeader="${auth}" fetch -q --depth 50 "${GITEA_INTERNAL}/${REPO}.git" "${REF}"
+          git checkout -q "${SHA}"
+          git log -1 --format='%h %s'
 
-#       - name: deploy.sh
-#         env:
-#           TF_VAR_vm_password: ${{ secrets.VM_PASSWORD }}
-#           TF_VAR_state_passphrase: ${{ secrets.STATE_PASSPHRASE }}
-#           TF_VAR_proxmox_api_token_id: ${{ secrets.PROXMOX_API_TOKEN_ID }}
-#           TF_VAR_proxmox_api_token_secret: ${{ secrets.PROXMOX_API_TOKEN_SECRET }}
-#           TF_VAR_gitea_oidc_providers: ${{ secrets.GITEA_OIDC_PROVIDERS }}
-#           TF_VAR_gitea_ldap_providers: ${{ secrets.GITEA_LDAP_PROVIDERS }}
-#           TF_HTTP_ADDRESS: ${{ env.GITEA_INTERNAL }}/api/packages/${{ gitea.repository_owner }}/terraform/state/k3s-proxmox
-#           TF_HTTP_USERNAME: ${{ vars.STATE_USER }}
-#           TF_HTTP_PASSWORD: ${{ secrets.STATE_TOKEN }}
-#           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-#         # The key goes into an agent for this step only, never onto disk;
-#         # ssh and Ansible find it through SSH_AUTH_SOCK. bash: deploy.sh isn't
-#         # executable in git (setup.sh chmods it locally).
-#         run: |
-#           eval "$(ssh-agent -s)" >/dev/null
-#           trap 'ssh-agent -k >/dev/null' EXIT
-#           printf '%s\n' "${SSH_PRIVATE_KEY}" | ssh-add -q -
-#           unset SSH_PRIVATE_KEY
-#           bash ./deploy.sh
+      - name: deploy.sh
+        env:
+          TF_VAR_vm_password: ${{ secrets.VM_PASSWORD }}
+          TF_VAR_state_passphrase: ${{ secrets.STATE_PASSPHRASE }}
+          TF_VAR_proxmox_api_token_id: ${{ secrets.PROXMOX_API_TOKEN_ID }}
+          TF_VAR_proxmox_api_token_secret: ${{ secrets.PROXMOX_API_TOKEN_SECRET }}
+          TF_VAR_gitea_oidc_providers: ${{ secrets.GITEA_OIDC_PROVIDERS }}
+          TF_VAR_gitea_ldap_providers: ${{ secrets.GITEA_LDAP_PROVIDERS }}
+          TF_HTTP_ADDRESS: ${{ env.GITEA_INTERNAL }}/api/packages/${{ gitea.repository_owner }}/terraform/state/k3s-proxmox
+          TF_HTTP_USERNAME: ${{ vars.STATE_USER }}
+          TF_HTTP_PASSWORD: ${{ secrets.STATE_TOKEN }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        # The key goes into an agent for this step only, never onto disk;
+        # ssh and Ansible find it through SSH_AUTH_SOCK. bash: deploy.sh isn't
+        # executable in git (setup.sh chmods it locally).
+        run: |
+          eval "$(ssh-agent -s)" >/dev/null
+          trap 'ssh-agent -k >/dev/null' EXIT
+          printf '%s\n' "${SSH_PRIVATE_KEY}" | ssh-add -q -
+          unset SSH_PRIVATE_KEY
+          bash ./deploy.sh
 
-#       # The job's volume goes with the container; this covers a runner that
-#       # keeps it. The provider log is at debug level (terraform/main.tf).
-#       - name: Remove credentials
-#         if: always()
-#         run: rm -f kubeconfig terraform/terraform-plugin-proxmox.log
+      # The job's volume goes with the container; this covers a runner that
+      # keeps it. The provider log is at debug level (terraform/main.tf).
+      - name: Remove credentials
+        if: always()
+        run: rm -f kubeconfig terraform/terraform-plugin-proxmox.log

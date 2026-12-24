@@ -1,0 +1,26 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":dependencyDashboard"],
+  "automerge": false,
+  "argocd": { "managerFilePatterns": ["/^argocd/.+\\.yaml$/"] },
+  "kubernetes": { "managerFilePatterns": ["/^(apps|platform)/.+\\.yaml$/"] },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Release manifests referenced by URL in kustomizations",
+      "managerFilePatterns": ["/kustomization\\.yaml$/"],
+      "matchStrings": [
+        "https://github\\.com/(?<depName>[^/]+/[^/]+)/releases/download/(?<currentValue>[^/]+)/",
+        "https://raw\\.githubusercontent\\.com/(?<depName>[^/]+/[^/]+)/(?<currentValue>v?[0-9][^/]*)/"
+      ],
+      "datasourceTemplate": "github-releases"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Stateful or edge components: one pull request each, never grouped",
+      "matchPackageNames": ["gitea", "traefik", "postgres", "dxflrs/garage"],
+      "groupName": null
+    }
+  ]
+}
