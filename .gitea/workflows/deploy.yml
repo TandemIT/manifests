@@ -22,6 +22,8 @@ concurrency:
 
 jobs:
   deploy:
+    # A manual run can pick any branch; secrets are for master only.
+    if: gitea.ref == 'refs/heads/master'
     runs-on: infra
     timeout-minutes: 90
     # Pinned by digest: this job holds the Proxmox token, the state
