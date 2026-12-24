@@ -3,7 +3,11 @@ kind: Kustomization
 
 # Upstream CRDs + controller; only the Plans are local.
 resources:
+  - networkpolicy.yaml
   - https://github.com/rancher/system-upgrade-controller/releases/download/v0.20.1/crd.yaml
   - https://github.com/rancher/system-upgrade-controller/releases/download/v0.20.1/system-upgrade-controller.yaml
   - plan-server.yaml
   - plan-agent.yaml
+
+patches:
+  - path: resources-patch.yaml

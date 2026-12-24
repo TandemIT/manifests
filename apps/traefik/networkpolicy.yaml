@@ -1,0 +1,17 @@
+# Ingress only, egress is not limited. Entrypoints, ping and metrics.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingress-ports
+  namespace: traefik
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - {protocol: TCP, port: 8000}
+        - {protocol: TCP, port: 8443}
+        - {protocol: TCP, port: 2222}
+        - {protocol: TCP, port: 8080}
+        - {protocol: TCP, port: 9100}

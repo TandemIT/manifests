@@ -1,0 +1,10 @@
+# Ingress only, egress is not limited. Nothing connects to this namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingress-ports
+  namespace: system-upgrade
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
