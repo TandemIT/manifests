@@ -85,7 +85,7 @@ fi
 step "Step 1: Provisioning VMs (also generates ansible/inventory.yml)"
 "${TF_BIN}" -chdir=terraform init -input=false
 # Saved plan, checked before applying: deleting or replacing a VM takes
-# nodes down (all affected count instances at once, CLAUDE.md), so it is
+# nodes down (all affected count instances at once), so it is
 # refused unless ALLOW_VM_DESTROY=true. The plan file holds secrets in
 # plaintext; it lives in a private temp dir and is removed on exit.
 PLAN_DIR="$(mktemp -d)"
@@ -98,8 +98,12 @@ vm_destroys=$("${TF_BIN}" -chdir=terraform show -json "${PLAN_DIR}/tfplan" | jq 
 if [ -n "${vm_destroys}" ] && [ "${ALLOW_VM_DESTROY:-}" != "true" ]; then
     echo -e "${RED}Refusing: this plan deletes or replaces VMs:${NC}"
     echo "${vm_destroys}"
-    echo "Rebuild nodes one at a time (CLAUDE.md, terraform/), or set ALLOW_VM_DESTROY=true."
+    echo "Rebuild nodes one at a time (docs/gitea-cicd.md), or set ALLOW_VM_DESTROY=true."
     exit 1
+fi
+if [ "${PLAN_ONLY:-}" = "true" ]; then
+    step "PLAN_ONLY=true: stopping after the plan, nothing was changed"
+    exit 0
 fi
 "${TF_BIN}" -chdir=terraform apply -input=false "${PLAN_DIR}/tfplan"
 
