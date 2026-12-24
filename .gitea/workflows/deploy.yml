@@ -22,6 +22,9 @@ concurrency:
 
 jobs:
   deploy:
+    # Guards against accidents only: a branch can edit its own copy of this
+    # file. The real limit is who may write to this repo (docs/gitea-cicd.md).
+    if: gitea.ref == 'refs/heads/master'
     runs-on: infra
     timeout-minutes: 90
     # Pinned by digest: this job holds the Proxmox token, the state

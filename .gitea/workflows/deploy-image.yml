@@ -22,6 +22,9 @@ concurrency:
 
 jobs:
   build:
+    # Guards against accidents only: a branch can edit its own copy of this
+    # file. The real limit is who may write to this repo (docs/gitea-cicd.md).
+    if: gitea.ref == 'refs/heads/master'
     runs-on: infra
     timeout-minutes: 30
     # Same major as the runner's dind sidecar.

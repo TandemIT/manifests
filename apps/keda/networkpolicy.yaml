@@ -1,0 +1,16 @@
+# Ingress only, egress is not limited. Webhook, metrics API, operator gRPC and probes.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingress-ports
+  namespace: keda
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - {protocol: TCP, port: 9443}
+        - {protocol: TCP, port: 6443}
+        - {protocol: TCP, port: 9666}
+        - {protocol: TCP, port: 8080}

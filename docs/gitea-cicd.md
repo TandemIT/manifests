@@ -12,6 +12,21 @@ Handover for whoever (person or agent) configures the internal Gitea.
 - `.gitea/workflows/deploy-image.yml` builds the job image,
   `.gitea/workflows/deploy.yml` runs `deploy.sh` in it.
 
+## Protect the secrets
+
+The `master` check in both workflows only prevents accidents: a branch can
+carry its own edited copy of a workflow. The protection has to come from Gitea
+and GitHub:
+
+- Mirror from GitHub only; nobody pushes to the Cloud-Infra repo.
+- Mirror only `master` (branch filter on the mirror) if your Gitea offers it.
+- `deploy-image` reuses `STATE_TOKEN`, which also reaches the state. A separate
+  registry-only token under another owner would be better.
+- Give Actions and write access on that repo only to people who may control the
+  cluster.
+- If other branches get mirrored, anyone who can create a branch on GitHub can
+  reach these secrets. Keep that group equally small.
+
 ## Settings in the Cloud-Infra repo (Settings, Actions)
 
 | Name | Kind | Value |

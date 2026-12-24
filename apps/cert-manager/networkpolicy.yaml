@@ -1,0 +1,15 @@
+# Ingress only, egress is not limited. Webhook, probes and metrics.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingress-ports
+  namespace: cert-manager
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - {protocol: TCP, port: 10250}
+        - {protocol: TCP, port: 6080}
+        - {protocol: TCP, port: 9402}

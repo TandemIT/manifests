@@ -3,4 +3,5 @@ kind: Kustomization
 
 # Lists only the namespace so Argo CD doesn't apply values.yaml as a manifest.
 resources:
+  - networkpolicy.yaml
   - namespace.yaml
