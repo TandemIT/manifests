@@ -1,0 +1,5 @@
+# Existing findings: reported, not failing. Remove entries as they are fixed.
+warn_list:
+  - no-changed-when
+  - no-handler
+  - risky-shell-pipe

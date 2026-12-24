@@ -1,0 +1,73 @@
+# Checks for pull requests and master. Runs on GitHub only: Gitea ignores
+# .github/workflows while .gitea/workflows exists. No cluster access, no
+# secrets. Actions and images are pinned by commit or version.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0 # scan the whole history
+      # Known false positives: .gitleaksignore
+      - name: gitleaks
+        run: >
+          docker run --rm -v "$PWD:/repo:ro"
+          ghcr.io/gitleaks/gitleaks:v8.28.0@sha256:cdbb7c955abce02001a9f6c9f602fb195b7fadc1e812065883f695d1eeaba854
+          git /repo --redact --no-banner
+
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: shellcheck
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck -S warning
+      - name: yamllint
+        run: git ls-files -z '*.yml' '*.yaml' | xargs -0 pipx run yamllint==1.37.1
+      # The inventory stub stands in for the one OpenTofu generates.
+      - name: ansible-lint
+        env:
+          ANSIBLE_INVENTORY: .github/ci-inventory.yml
+        run: pipx run ansible-lint==26.11.1 --offline ansible/*.yml
+
+  validate:
+    runs-on: ubuntu-24.04
+    env:
+      TOFU: ghcr.io/opentofu/opentofu:1.13.1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: tofu fmt and validate
+        run: |
+          tofu() { docker run --rm -e TF_VAR_state_passphrase=ci-validate-only-000 -v "$PWD/terraform:/tf" -w /tf "$TOFU" "$@"; }
+          tofu fmt -check -recursive
+          tofu init -backend=false -input=false
+          tofu validate
+      # Custom resources without a schema are skipped, not validated.
+      - name: kubeconform
+        run: |
+          git ls-files 'apps/*.yaml' 'argocd/*.yaml' 'platform/*.yaml' \
+            | grep -vE '(values[^/]*|kustomization|[^/]*patch)\.yaml$' \
+            | xargs docker run --rm -v "$PWD:/repo:ro" -w /repo ghcr.io/yannh/kubeconform:v0.7.0@sha256:85dbef6b4b312b99133decc9c6fc9495e9fc5f92293d4ff3b7e1b30f5611823c \
+                -strict -summary -kubernetes-version 1.32.3 -ignore-missing-schemas
+
+  config-scan:
+    runs-on: ubuntu-24.04
+    env:
+      TRIVY: aquasec/trivy:0.65.0@sha256:a22415a38938a56c379387a8163fcb0ce38b10ace73e593475d3658d578b2436
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # HIGH is reported only, until the existing findings are fixed or
+      # accepted (ROADMAP.md, phase 2). CRITICAL fails the job.
+      - name: trivy (report)
+        run: docker run --rm -v "$PWD:/repo:ro" "$TRIVY" config --severity HIGH,CRITICAL /repo
+      - name: trivy (gate)
+        run: docker run --rm -v "$PWD:/repo:ro" "$TRIVY" config --severity CRITICAL --exit-code 1 /repo

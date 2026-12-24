@@ -1,0 +1,9 @@
+# Lint-only stand-in for ansible/inventory.yml (.github/workflows/ci.yml).
+all:
+  children:
+    control_plane:
+      hosts:
+        cp-1: {ansible_connection: local}
+    workers:
+      hosts:
+        worker-1: {ansible_connection: local}
